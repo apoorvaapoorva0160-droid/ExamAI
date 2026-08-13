@@ -1,0 +1,350 @@
+import uuid
+import chromadb
+from sentence_transformers import SentenceTransformer
+
+
+# =========================
+# Embedding Model
+# =========================
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+
+# =========================
+# ChromaDB
+# =========================
+
+client = chromadb.PersistentClient(
+    path="chroma_db"
+)
+
+collection = client.get_or_create_collection(
+    name="examai"
+)
+
+
+# =========================
+# Check Indexed PDF
+# =========================
+
+def has_indexed_pdf(doc_id=None):
+    try:
+        if doc_id:
+            results = collection.get(
+                where={"doc_id": doc_id},
+                limit=1
+            )
+            return len(results.get("ids", [])) > 0
+        return collection.count() > 0
+    except Exception as e:
+        print("Chroma count error:", e)
+        return False
+
+
+# =========================
+# Store PDF
+# =========================
+
+def store_pdf(pages, doc_id=None, filename=None):
+
+    doc_id = doc_id or uuid.uuid4().hex[:8]
+    filename = filename or "document.pdf"
+
+    chunk_size = 800
+    overlap = 200
+
+    chunks = []
+    metadatas = []
+    ids = []
+
+    for page_data in pages:
+
+        page_number = page_data["page"]
+        text = page_data["text"]
+
+        start = 0
+        chunk_number = 0
+
+        while start < len(text):
+
+            end = start + chunk_size
+
+            chunk = text[start:end].strip()
+
+            if chunk:
+
+                chunks.append(chunk)
+
+                metadatas.append({
+                    "doc_id": doc_id,
+                    "filename": filename,
+                    "page": page_number,
+                    "chunk": chunk_number
+                })
+
+                ids.append(f"{doc_id}_p{page_number}_c{chunk_number}")
+
+                chunk_number += 1
+
+            start += chunk_size - overlap
+
+    # ==================================================
+    # Delete previous chunks for this specific document if re-uploading
+    # ==================================================
+
+    try:
+        existing = collection.get(
+            where={"doc_id": doc_id}
+        )
+
+        if existing.get("ids"):
+            collection.delete(
+                ids=existing["ids"]
+            )
+
+    except Exception as e:
+        print("Delete Error:", e)
+
+    # =========================
+    # Check PDF
+    # =========================
+
+    if not chunks:
+        print("No text found in PDF.")
+        return doc_id
+
+    # =========================
+    # Create Embeddings
+    # =========================
+
+    embeddings = model.encode(
+        chunks,
+        normalize_embeddings=True
+    ).tolist()
+
+    # =========================
+    # Store in ChromaDB
+    # =========================
+
+    collection.add(
+        ids=ids,
+        documents=chunks,
+        embeddings=embeddings,
+        metadatas=metadatas
+    )
+
+    print(
+        f"Stored {len(chunks)} chunks for document '{filename}' (ID: {doc_id})."
+    )
+
+    return doc_id
+
+
+# =========================
+# Search PDF
+# =========================
+
+def search_pdf(question, doc_id=None):
+
+    # =========================
+    # Expand common abbreviations
+    # =========================
+
+    replacements = {
+        "oop": "object oriented programming",
+        "oops": "object oriented programming",
+        "dbms": "database management system",
+        "os": "operating system",
+        "cn": "computer networks",
+        "dsa": "data structures and algorithms"
+    }
+
+    search_question = question.lower()
+
+    for short, full in replacements.items():
+        search_question = search_question.replace(
+            short,
+            full
+        )
+
+    # =========================
+    # Search Query
+    # =========================
+
+    question_embedding = model.encode(
+        search_question,
+        normalize_embeddings=True
+    ).tolist()
+
+    # =========================
+    # Retrieve relevant chunks
+    # =========================
+
+    query_kwargs = {
+        "query_embeddings": [question_embedding],
+        "n_results": 6
+    }
+
+    if doc_id:
+        query_kwargs["where"] = {"doc_id": doc_id}
+
+    results = collection.query(**query_kwargs)
+
+    documents = results.get("documents", [[]])[0]
+    metadatas = results.get("metadatas", [[]])[0]
+
+    # =========================
+    # Build relevant context
+    # =========================
+
+    selected = []
+
+    for document, metadata in zip(
+        documents,
+        metadatas
+    ):
+        selected.append({
+            "text": document,
+            "doc_id": metadata.get("doc_id"),
+            "filename": metadata.get("filename", "Unknown"),
+            "page": metadata.get("page", "Unknown"),
+            "chunk": metadata.get("chunk", 0)
+        })
+
+    # =========================
+    # Add nearby chunks (scoped to same document and page)
+    # =========================
+
+    expanded = []
+
+    for item in selected:
+
+        item_doc_id = item.get("doc_id")
+        page = item["page"]
+        chunk_number = item["chunk"]
+
+        if item_doc_id:
+            where_filter = {
+                "$and": [
+                    {"doc_id": item_doc_id},
+                    {"page": page}
+                ]
+            }
+        else:
+            where_filter = {
+                "page": page
+            }
+
+        page_results = collection.get(
+            where=where_filter
+        )
+
+        page_documents = page_results.get(
+            "documents",
+            []
+        )
+
+        page_metadatas = page_results.get(
+            "metadatas",
+            []
+        )
+
+        for document, metadata in zip(
+            page_documents,
+            page_metadatas
+        ):
+
+            current_chunk = metadata.get(
+                "chunk",
+                0
+            )
+
+            if abs(current_chunk - chunk_number) <= 1:
+
+                expanded.append({
+                    "text": document,
+                    "doc_id": metadata.get("doc_id", item_doc_id),
+                    "filename": metadata.get("filename", item.get("filename", "Unknown")),
+                    "page": metadata.get("page", page),
+                    "chunk": current_chunk
+                })
+
+    # =========================
+    # Remove duplicates
+    # =========================
+
+    unique = {}
+
+    for item in expanded:
+
+        key = (
+            item.get("doc_id"),
+            item["page"],
+            item["chunk"]
+        )
+
+        unique[key] = item
+
+    # =========================
+    # Sort
+    # =========================
+
+    final_chunks = sorted(
+        unique.values(),
+        key=lambda x: (
+            str(x.get("doc_id", "")),
+            x["page"] if isinstance(x["page"], int) else 0,
+            x["chunk"] if isinstance(x["chunk"], int) else 0
+        )
+    )
+
+    # =========================
+    # LIMIT CONTEXT
+    # =========================
+
+    final_chunks = final_chunks[:10]
+
+    # =========================
+    # Build context
+    # =========================
+
+    context_parts = []
+
+    for item in final_chunks:
+
+        context_parts.append(
+            f"[Page {item['page']}]\n"
+            f"{item['text']}"
+        )
+
+    context = "\n\n".join(
+        context_parts
+    )
+
+    # =========================
+    # Debug
+    # =========================
+
+    print("\n==============================")
+    print("QUESTION:")
+    print(question)
+
+    print("==============================")
+    print("RETRIEVED PDF CHUNKS:")
+
+    for item in final_chunks:
+
+        print(
+            f"Doc: {item.get('filename')} (ID: {item.get('doc_id')}) | "
+            f"Page {item['page']} | "
+            f"Chunk {item['chunk']}"
+        )
+
+    print("==============================")
+    print(
+        "CONTEXT CHARACTERS:",
+        len(context)
+    )
+    print("==============================\n")
+
+    return context

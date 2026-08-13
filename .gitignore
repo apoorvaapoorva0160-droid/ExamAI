@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environment
+backend/venv/
+
+# ChromaDB
+backend/chroma_db/
+
+# Uploaded PDFs
+backend/uploads/
+
+# Node
+frontend/node_modules/
+
+# Build output
+frontend/dist/
+
+# Environment / secrets
+.env
+*.env
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
