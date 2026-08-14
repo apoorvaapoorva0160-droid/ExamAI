@@ -244,6 +244,45 @@ function Home() {
 
 
   // =========================
+  // Delete Document
+  // =========================
+
+  const deleteDocument = async (docId, filename) => {
+    if (!docId) {
+      return;
+    }
+
+    const isConfirmed = window.confirm(
+      `Are you sure you want to delete "${filename || "this document"}"?`
+    );
+
+    if (!isConfirmed) {
+      return;
+    }
+
+    try {
+      await api.delete(`/documents/${docId}`);
+
+      const remaining = documents.filter((doc) => doc.doc_id !== docId);
+      setDocuments(remaining);
+
+      if (activeDocumentId === docId) {
+        setActiveDocumentId(remaining.length > 0 ? remaining[0].doc_id : null);
+      }
+    } catch (error) {
+      console.error(
+        "Failed to delete document:",
+        error
+      );
+
+      alert(
+        error.response?.data?.detail || "Failed to delete document."
+      );
+    }
+  };
+
+
+  // =========================
   // UI
   // =========================
 
@@ -259,6 +298,7 @@ function Home() {
         documents={documents}
         activeDocumentId={activeDocumentId}
         onSelectDocument={setActiveDocumentId}
+        onDeleteDocument={deleteDocument}
       />
 
 

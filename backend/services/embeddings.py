@@ -1,3 +1,5 @@
+import os
+import re
 import uuid
 import chromadb
 from sentence_transformers import SentenceTransformer
@@ -411,3 +413,110 @@ def search_pdf(question, doc_id=None):
     print("==============================\n")
 
     return context
+
+
+# =========================
+# Delete Document
+# =========================
+
+def delete_document(doc_id: str) -> dict:
+    """
+    Safely delete a single document's ChromaDB chunks and associated physical file.
+    Strictly validates doc_id, rejects legacy IDs, and leaves other documents untouched.
+    """
+    if not isinstance(doc_id, str) or not doc_id.strip():
+        return {
+            "success": False,
+            "message": "Invalid document ID.",
+            "doc_id": doc_id,
+            "deleted_chunks": 0,
+            "deleted_file": None,
+        }
+
+    doc_id = doc_id.strip()
+
+    # Reject legacy IDs
+    if doc_id.startswith("legacy:") or ":" in doc_id:
+        return {
+            "success": False,
+            "message": "Legacy documents cannot be deleted.",
+            "doc_id": doc_id,
+            "deleted_chunks": 0,
+            "deleted_file": None,
+        }
+
+    # Validate doc_id format (alphanumeric, hyphens, underscores)
+    if not re.match(r"^[a-zA-Z0-9_-]+$", doc_id):
+        return {
+            "success": False,
+            "message": "Invalid document ID format.",
+            "doc_id": doc_id,
+            "deleted_chunks": 0,
+            "deleted_file": None,
+        }
+
+    # Find ChromaDB chunks for this doc_id
+    try:
+        existing = collection.get(where={"doc_id": doc_id})
+    except Exception as e:
+        print("Error querying chunks for deletion:", e)
+        return {
+            "success": False,
+            "message": f"Database error: {str(e)}",
+            "doc_id": doc_id,
+            "deleted_chunks": 0,
+            "deleted_file": None,
+        }
+
+    chunk_ids = existing.get("ids") or []
+
+    if not chunk_ids:
+        return {
+            "success": False,
+            "message": "Document not found.",
+            "doc_id": doc_id,
+            "deleted_chunks": 0,
+            "deleted_file": None,
+        }
+
+    # Delete ONLY the matching chunk IDs
+    try:
+        collection.delete(ids=chunk_ids)
+        print(f"Deleted {len(chunk_ids)} ChromaDB chunks for document ID: {doc_id}")
+    except Exception as e:
+        print("Error deleting ChromaDB chunks:", e)
+        return {
+            "success": False,
+            "message": f"Failed to delete chunks: {str(e)}",
+            "doc_id": doc_id,
+            "deleted_chunks": 0,
+            "deleted_file": None,
+        }
+
+    # Find and delete the physical uploaded file
+    deleted_file = None
+    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    uploads_dir = os.path.join(base_dir, "uploads")
+    if not os.path.exists(uploads_dir):
+        uploads_dir = os.path.abspath("uploads")
+
+    if os.path.exists(uploads_dir):
+        prefix = f"{doc_id}_"
+        for fname in os.listdir(uploads_dir):
+            if fname.startswith(prefix):
+                fpath = os.path.join(uploads_dir, fname)
+                if os.path.isfile(fpath):
+                    try:
+                        os.remove(fpath)
+                        deleted_file = fname
+                        print(f"Deleted physical file from disk: {fname}")
+                    except Exception as fe:
+                        print(f"Failed to delete physical file {fname}:", fe)
+
+    return {
+        "success": True,
+        "message": "Document deleted successfully.",
+        "doc_id": doc_id,
+        "deleted_chunks": len(chunk_ids),
+        "deleted_file": deleted_file,
+    }

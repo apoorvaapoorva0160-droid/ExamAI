@@ -8,6 +8,7 @@ function Sidebar({
   documents,
   activeDocumentId,
   onSelectDocument,
+  onDeleteDocument,
 }) {
   return (
     <div className="sidebar">
@@ -60,15 +61,15 @@ function Sidebar({
           {documents.length > 0 ? (
 
             documents.map((doc) => (
-              <button
+              <div
                 key={doc.doc_id}
-                type="button"
-                className="pdf-name"
-                onClick={() => onSelectDocument(doc.doc_id)}
                 style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
                   width: "100%",
-                  marginTop: "15px",
-                  padding: "10px 12px",
+                  marginTop: "12px",
+                  padding: "8px 10px",
                   border: doc.doc_id === activeDocumentId
                     ? "2px solid #3b82f6"
                     : "2px solid transparent",
@@ -76,20 +77,82 @@ function Sidebar({
                   background: doc.doc_id === activeDocumentId
                     ? "#1e293b"
                     : "transparent",
-                  color: "inherit",
-                  cursor: "pointer",
-                  textAlign: "left",
+                  transition: "background 0.2s, border-color 0.2s",
                 }}
               >
-                <FaFilePdf
-                  color="#ff5555"
-                />
+                <button
+                  type="button"
+                  className="pdf-name"
+                  onClick={() => onSelectDocument(doc.doc_id)}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "10px",
+                    background: "transparent",
+                    border: "none",
+                    color: "inherit",
+                    cursor: "pointer",
+                    textAlign: "left",
+                    flex: 1,
+                    minWidth: 0,
+                    margin: 0,
+                    padding: 0,
+                    outline: "none",
+                  }}
+                >
+                  <FaFilePdf
+                    color="#ff5555"
+                    style={{ flexShrink: 0 }}
+                  />
 
-                <span>
-                  {doc.filename}
-                </span>
+                  <span
+                    style={{
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                      fontSize: "14px",
+                    }}
+                    title={doc.filename}
+                  >
+                    {doc.filename}
+                  </span>
+                </button>
 
-              </button>
+                {!doc.doc_id?.startsWith("legacy:") && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDeleteDocument?.(doc.doc_id, doc.filename);
+                    }}
+                    title={`Delete ${doc.filename}`}
+                    aria-label={`Delete ${doc.filename}`}
+                    style={{
+                      background: "transparent",
+                      border: "none",
+                      color: "#94a3b8",
+                      cursor: "pointer",
+                      padding: "6px",
+                      borderRadius: "6px",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                      transition: "color 0.2s, background 0.2s",
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.color = "#ef4444";
+                      e.currentTarget.style.background = "rgba(239, 68, 68, 0.1)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.color = "#94a3b8";
+                      e.currentTarget.style.background = "transparent";
+                    }}
+                  >
+                    <FaTrash size={13} />
+                  </button>
+                )}
+              </div>
             ))
 
           ) : file ? (
