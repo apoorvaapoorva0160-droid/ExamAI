@@ -18,6 +18,8 @@ function Home() {
 
   const [activeDocumentId, setActiveDocumentId] = useState(null);
 
+  const [selectedMarks, setSelectedMarks] = useState(null);
+
   const [query, setQuery] = useState("");
 
   const [messages, setMessages] = useState([]);
@@ -162,13 +164,12 @@ function Home() {
 
   const askQuestion = async () => {
 
-    if (!query.trim()) {
-
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery && selectedMarks !== "summary") {
       return;
     }
 
-
-    const q = query;
+    const q = trimmedQuery || "Summarize this PDF";
 
 
     // Add user question
@@ -199,6 +200,12 @@ function Home() {
         requestBody.doc_id = activeDocumentId;
       }
 
+      if (selectedMarks === "summary") {
+        requestBody.mode = "summary";
+      } else if (selectedMarks !== null) {
+        requestBody.marks = selectedMarks;
+      }
+
       const response = await api.post(
         "/ask",
         requestBody
@@ -224,6 +231,7 @@ function Home() {
         error
       );
 
+      const errorMessage = error.response?.data?.detail || "Something went wrong.";
 
       setMessages(prev => [
 
@@ -231,7 +239,7 @@ function Home() {
 
         {
           sender: "ai",
-          text: "Something went wrong."
+          text: errorMessage
         }
 
       ]);
@@ -319,6 +327,8 @@ function Home() {
           query={query}
           setQuery={setQuery}
           askQuestion={askQuestion}
+          selectedMarks={selectedMarks}
+          setSelectedMarks={setSelectedMarks}
         />
 
       </div>

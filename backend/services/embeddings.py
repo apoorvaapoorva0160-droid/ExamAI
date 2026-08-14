@@ -416,6 +416,75 @@ def search_pdf(question, doc_id=None):
 
 
 # =========================
+# Get Full Document Text
+# =========================
+
+def get_document_full_text(doc_id: str):
+    """
+    Retrieve all chunks for a specific document in chronological page/chunk order
+    without semantic filtering. Returns {"text": full_text, "filename": filename} or None.
+    """
+    if not doc_id or not isinstance(doc_id, str) or not doc_id.strip():
+        return None
+
+    doc_id = doc_id.strip()
+
+    try:
+        results = collection.get(
+            where={"doc_id": doc_id},
+            include=["documents", "metadatas"]
+        )
+    except Exception as e:
+        print("Error retrieving full document text:", e)
+        return None
+
+    documents = results.get("documents") or []
+    metadatas = results.get("metadatas") or []
+
+    if not documents or not metadatas:
+        return None
+
+    paired = []
+    filename = "Document"
+
+    for doc, meta in zip(documents, metadatas):
+        if not meta:
+            meta = {}
+        if meta.get("filename"):
+            filename = meta.get("filename")
+
+        page = meta.get("page")
+        chunk = meta.get("chunk")
+        page_num = page if isinstance(page, int) else 0
+        chunk_num = chunk if isinstance(chunk, int) else 0
+
+        paired.append({
+            "text": doc,
+            "page": page_num,
+            "chunk": chunk_num
+        })
+
+    paired.sort(key=lambda x: (x["page"], x["chunk"]))
+
+    formatted_parts = []
+    current_page = None
+
+    for item in paired:
+        if item["page"] != current_page:
+            current_page = item["page"]
+            formatted_parts.append(f"\n--- [Page {current_page}] ---\n{item['text']}")
+        else:
+            formatted_parts.append(item["text"])
+
+    full_text = "\n\n".join(formatted_parts).strip()
+
+    return {
+        "text": full_text,
+        "filename": filename
+    }
+
+
+# =========================
 # Delete Document
 # =========================
 
