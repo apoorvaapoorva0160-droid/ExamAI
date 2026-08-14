@@ -42,6 +42,69 @@ def has_indexed_pdf(doc_id=None):
 
 
 # =========================
+# List Indexed Documents
+# =========================
+
+def list_indexed_documents():
+    try:
+        results = collection.get(include=["metadatas"])
+    except Exception as e:
+        print("List documents error:", e)
+        return []
+
+    metadatas = results.get("metadatas") or []
+    documents = {}
+
+    for metadata in metadatas:
+        if not metadata:
+            metadata = {}
+
+        raw_doc_id = metadata.get("doc_id")
+        filename = metadata.get("filename")
+
+        if raw_doc_id:
+            key = raw_doc_id
+            doc_id = raw_doc_id
+            display_name = filename or "Unknown"
+        else:
+            if filename:
+                key = f"legacy:{filename}"
+                doc_id = key
+                display_name = filename
+            else:
+                key = "legacy:unknown"
+                doc_id = "legacy:unknown"
+                display_name = "Legacy Document"
+
+        if key not in documents:
+            documents[key] = {
+                "doc_id": doc_id,
+                "filename": display_name,
+                "pages": set(),
+                "chunks": 0,
+            }
+
+        entry = documents[key]
+        entry["chunks"] += 1
+
+        page = metadata.get("page")
+        if page is not None:
+            entry["pages"].add(page)
+
+    result = []
+    for entry in documents.values():
+        result.append({
+            "doc_id": entry["doc_id"],
+            "filename": entry["filename"],
+            "pages": len(entry["pages"]),
+            "chunks": entry["chunks"],
+        })
+
+    result.sort(key=lambda d: d["filename"].lower())
+    return result
+
+
+# =========================
 # Store PDF
 # =========================
 
