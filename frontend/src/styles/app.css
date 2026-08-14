@@ -46,6 +46,10 @@ body {
 
     flex-direction: column;
 
+    height: 100vh;
+
+    overflow: hidden;
+
     padding: 25px;
 
     gap: 20px;
@@ -71,6 +75,8 @@ body {
     flex-direction: column;
 
     gap: 12px;
+
+    flex-shrink: 0;
 }
 
 .choose-btn {
@@ -127,6 +133,24 @@ body {
     border-radius: 15px;
 
     padding: 18px;
+
+    flex: 1;
+
+    min-height: 0;
+
+    display: flex;
+
+    flex-direction: column;
+
+    overflow: hidden;
+}
+
+.pdf-list {
+    flex: 1;
+
+    min-height: 0;
+
+    overflow-y: auto;
 }
 
 .pdf-name {
@@ -143,6 +167,8 @@ body {
 
 .bottom-buttons {
     margin-top: auto;
+
+    flex-shrink: 0;
 }
 
 .clear-btn {

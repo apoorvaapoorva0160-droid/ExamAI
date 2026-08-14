@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 import api from "../services/api";
 
@@ -23,6 +23,48 @@ function Home() {
   const [messages, setMessages] = useState([]);
 
   const [loading, setLoading] = useState(false);
+
+
+  // =========================
+  // Load Documents
+  // =========================
+
+  useEffect(() => {
+
+    const loadDocuments = async () => {
+
+      try {
+
+        const response = await api.get("/documents");
+
+        const fetched = response.data.documents || [];
+
+        setDocuments(
+          fetched.map(({ doc_id, filename }) => ({
+            doc_id,
+            filename,
+          }))
+        );
+
+        if (fetched.length > 0) {
+          setActiveDocumentId((current) => (
+            current ?? fetched[0].doc_id
+          ));
+        }
+
+      } catch (error) {
+
+        console.error(
+          "Failed to load documents:",
+          error
+        );
+
+      }
+    };
+
+    loadDocuments();
+
+  }, []);
 
 
   // =========================

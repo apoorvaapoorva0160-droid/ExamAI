@@ -55,60 +55,64 @@ function Sidebar({
 
         <h3>Uploaded PDFs</h3>
 
-        {documents.length > 0 ? (
+        <div className="pdf-list">
 
-          documents.map((doc) => (
-            <button
-              key={doc.doc_id}
-              type="button"
-              className="pdf-name"
-              onClick={() => onSelectDocument(doc.doc_id)}
-              style={{
-                width: "100%",
-                marginTop: "15px",
-                padding: "10px 12px",
-                border: doc.doc_id === activeDocumentId
-                  ? "2px solid #3b82f6"
-                  : "2px solid transparent",
-                borderRadius: "10px",
-                background: doc.doc_id === activeDocumentId
-                  ? "#1e293b"
-                  : "transparent",
-                color: "inherit",
-                cursor: "pointer",
-                textAlign: "left",
-              }}
-            >
+          {documents.length > 0 ? (
+
+            documents.map((doc) => (
+              <button
+                key={doc.doc_id}
+                type="button"
+                className="pdf-name"
+                onClick={() => onSelectDocument(doc.doc_id)}
+                style={{
+                  width: "100%",
+                  marginTop: "15px",
+                  padding: "10px 12px",
+                  border: doc.doc_id === activeDocumentId
+                    ? "2px solid #3b82f6"
+                    : "2px solid transparent",
+                  borderRadius: "10px",
+                  background: doc.doc_id === activeDocumentId
+                    ? "#1e293b"
+                    : "transparent",
+                  color: "inherit",
+                  cursor: "pointer",
+                  textAlign: "left",
+                }}
+              >
+                <FaFilePdf
+                  color="#ff5555"
+                />
+
+                <span>
+                  {doc.filename}
+                </span>
+
+              </button>
+            ))
+
+          ) : file ? (
+
+            <div className="pdf-name">
+
               <FaFilePdf
                 color="#ff5555"
               />
 
               <span>
-                {doc.filename}
+                {file.name}
               </span>
 
-            </button>
-          ))
+            </div>
 
-        ) : file ? (
+          ) : (
 
-          <div className="pdf-name">
+            <p>No PDF uploaded</p>
 
-            <FaFilePdf
-              color="#ff5555"
-            />
+          )}
 
-            <span>
-              {file.name}
-            </span>
-
-          </div>
-
-        ) : (
-
-          <p>No PDF uploaded</p>
-
-        )}
+        </div>
 
       </div>
 
