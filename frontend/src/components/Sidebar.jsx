@@ -1,6 +1,14 @@
 import { FaFilePdf, FaUpload, FaTrash } from "react-icons/fa";
 
-function Sidebar({ uploadFile, setFile, file, clearChat }) {
+function Sidebar({
+  uploadFile,
+  setFile,
+  file,
+  clearChat,
+  documents,
+  activeDocumentId,
+  onSelectDocument,
+}) {
   return (
     <div className="sidebar">
 
@@ -45,9 +53,44 @@ function Sidebar({ uploadFile, setFile, file, clearChat }) {
 
       <div className="pdf-card">
 
-        <h3>Uploaded PDF</h3>
+        <h3>Uploaded PDFs</h3>
 
-        {file ? (
+        {documents.length > 0 ? (
+
+          documents.map((doc) => (
+            <button
+              key={doc.doc_id}
+              type="button"
+              className="pdf-name"
+              onClick={() => onSelectDocument(doc.doc_id)}
+              style={{
+                width: "100%",
+                marginTop: "15px",
+                padding: "10px 12px",
+                border: doc.doc_id === activeDocumentId
+                  ? "2px solid #3b82f6"
+                  : "2px solid transparent",
+                borderRadius: "10px",
+                background: doc.doc_id === activeDocumentId
+                  ? "#1e293b"
+                  : "transparent",
+                color: "inherit",
+                cursor: "pointer",
+                textAlign: "left",
+              }}
+            >
+              <FaFilePdf
+                color="#ff5555"
+              />
+
+              <span>
+                {doc.filename}
+              </span>
+
+            </button>
+          ))
+
+        ) : file ? (
 
           <div className="pdf-name">
 

@@ -14,6 +14,10 @@ function Home() {
 
   const [file, setFile] = useState(null);
 
+  const [documents, setDocuments] = useState([]);
+
+  const [activeDocumentId, setActiveDocumentId] = useState(null);
+
   const [query, setQuery] = useState("");
 
   const [messages, setMessages] = useState([]);
@@ -77,6 +81,21 @@ function Home() {
         formData
       );
 
+      const { doc_id, filename } = response.data;
+
+      setDocuments((prev) => {
+        if (prev.some((doc) => doc.doc_id === doc_id)) {
+          return prev;
+        }
+
+        return [
+          ...prev,
+          { doc_id, filename },
+        ];
+      });
+
+      setActiveDocumentId(doc_id);
+
       alert(
         response.data.message
       );
@@ -130,11 +149,17 @@ function Home() {
 
     try {
 
+      const requestBody = {
+        question: q,
+      };
+
+      if (activeDocumentId) {
+        requestBody.doc_id = activeDocumentId;
+      }
+
       const response = await api.post(
         "/ask",
-        {
-          question: q
-        }
+        requestBody
       );
 
 
@@ -189,6 +214,9 @@ function Home() {
         setFile={setFile}
         file={file}
         clearChat={clearChat}
+        documents={documents}
+        activeDocumentId={activeDocumentId}
+        onSelectDocument={setActiveDocumentId}
       />
 
 
