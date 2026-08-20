@@ -38,8 +38,14 @@ function Sidebar({
         <label
           htmlFor="pdf"
           className="choose-btn"
+          title={file ? file.name : "Choose PDF"}
+          style={{
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+            whiteSpace: "nowrap",
+          }}
         >
-          Choose PDF
+          {file ? file.name : "Choose PDF"}
         </label>
 
         <button

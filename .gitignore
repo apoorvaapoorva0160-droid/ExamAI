@@ -28,3 +28,6 @@ frontend/dist/
 
 # Logs
 *.log
+# Commercial package
+ExamAI_v1.0/
+ExamAI_v1.0.zip

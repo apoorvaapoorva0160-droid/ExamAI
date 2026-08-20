@@ -90,7 +90,13 @@ function Home() {
         error
       );
 
-      alert("Could not clear chat.");
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          text: "Could not clear chat. Please try again.",
+        },
+      ]);
 
     }
   };
@@ -104,7 +110,13 @@ function Home() {
 
     if (!file) {
 
-      alert("Select PDF");
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          text: "Please select a PDF file first.",
+        },
+      ]);
 
       return;
     }
@@ -139,10 +151,7 @@ function Home() {
       });
 
       setActiveDocumentId(doc_id);
-
-      alert(
-        response.data.message
-      );
+      setFile(null);
 
     } catch (err) {
 
@@ -151,9 +160,13 @@ function Home() {
         err
       );
 
-      alert(
-        "Upload Failed"
-      );
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          text: "We couldn't process this PDF. Please check the file and try again.",
+        },
+      ]);
     }
   };
 
@@ -164,8 +177,28 @@ function Home() {
 
   const askQuestion = async () => {
 
+    // A. Check if any PDF is available
+    if (!activeDocumentId && documents.length === 0) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          text: "Please upload a PDF first.",
+        },
+      ]);
+      return;
+    }
+
+    // B. Check for empty question when not in summary mode
     const trimmedQuery = query.trim();
     if (!trimmedQuery && selectedMarks !== "summary") {
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          text: "Please enter a question.",
+        },
+      ]);
       return;
     }
 
@@ -173,14 +206,14 @@ function Home() {
 
 
     // Add user question
-    setMessages(prev => [
+    setMessages((prev) => [
 
       ...prev,
 
       {
         sender: "user",
-        text: q
-      }
+        text: q,
+      },
 
     ]);
 
@@ -211,16 +244,64 @@ function Home() {
         requestBody
       );
 
+      const answer = response.data?.answer;
+
+      if (typeof answer === "string") {
+
+        // E. Selected PDF not found on server
+        if (
+          answer.includes("Selected PDF not found") ||
+          answer.includes("Please select a PDF")
+        ) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              sender: "ai",
+              text: "This PDF is no longer available. Please select another PDF.",
+            },
+          ]);
+          return;
+        }
+
+        // A. No PDF uploaded
+        if (answer.includes("Please upload a PDF first")) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              sender: "ai",
+              text: "Please upload a PDF first.",
+            },
+          ]);
+          return;
+        }
+
+        // D. Ollama unavailable
+        if (
+          answer.startsWith("⚠️") &&
+          (answer.toLowerCase().includes("cannot connect to ollama") ||
+            answer.toLowerCase().includes("could not connect") ||
+            answer.toLowerCase().includes("ollama model missing"))
+        ) {
+          setMessages((prev) => [
+            ...prev,
+            {
+              sender: "ai",
+              text: "ExamAI couldn't connect to the AI model. Please make sure Ollama is running and try again.",
+            },
+          ]);
+          return;
+        }
+      }
 
       // Add AI answer
-      setMessages(prev => [
+      setMessages((prev) => [
 
         ...prev,
 
         {
           sender: "ai",
-          text: response.data.answer
-        }
+          text: answer || "Something went wrong.",
+        },
 
       ]);
 
@@ -231,23 +312,67 @@ function Home() {
         error
       );
 
-      const errorMessage = error.response?.data?.detail || "Something went wrong.";
+      const status = error.response?.status;
+      const detail = error.response?.data?.detail;
 
-      setMessages(prev => [
+      let friendlyMessage = "Something went wrong. Please try again.";
+
+      // E. Selected PDF not found (404)
+      if (status === 404) {
+        friendlyMessage =
+          "This PDF is no longer available. Please select another PDF.";
+      }
+      // F. Summary generation failure
+      else if (selectedMarks === "summary") {
+        if (
+          status === 400 &&
+          typeof detail === "string" &&
+          detail.toLowerCase().includes("select a pdf")
+        ) {
+          friendlyMessage = "Please upload a PDF first.";
+        } else {
+          friendlyMessage = "We couldn't generate the summary. Please try again.";
+        }
+      }
+      // A. No PDF selected validation (400)
+      else if (
+        status === 400 &&
+        typeof detail === "string" &&
+        detail.toLowerCase().includes("select a pdf")
+      ) {
+        friendlyMessage = "Please upload a PDF first.";
+      }
+      // Network / Connection Error
+      else if (
+        !error.response ||
+        error.code === "ERR_NETWORK" ||
+        error.message?.includes("Network Error")
+      ) {
+        friendlyMessage =
+          "ExamAI couldn't connect to the server. Please check your connection and try again.";
+      }
+      // D. Server / AI error (500)
+      else if (status >= 500) {
+        friendlyMessage =
+          "ExamAI couldn't connect to the AI model. Please make sure Ollama is running and try again.";
+      }
+
+      setMessages((prev) => [
 
         ...prev,
 
         {
           sender: "ai",
-          text: errorMessage
-        }
+          text: friendlyMessage,
+        },
 
       ]);
 
+    } finally {
+
+      setLoading(false);
+
     }
-
-
-    setLoading(false);
   };
 
 
@@ -283,9 +408,18 @@ function Home() {
         error
       );
 
-      alert(
-        error.response?.data?.detail || "Failed to delete document."
-      );
+      const friendlyMsg =
+        error.response?.status === 404
+          ? "This PDF is no longer available. Please select another PDF."
+          : "We couldn't delete this document. Please try again.";
+
+      setMessages((prev) => [
+        ...prev,
+        {
+          sender: "ai",
+          text: friendlyMsg,
+        },
+      ]);
     }
   };
 
